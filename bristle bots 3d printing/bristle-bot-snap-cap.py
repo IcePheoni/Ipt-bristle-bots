@@ -2,7 +2,10 @@ import os
 import math
 from build123d import *
 
-os.makedirs("exports", exist_ok=True)
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+EXPORT_DIR = os.path.join(SCRIPT_DIR, "exports")
+os.makedirs(EXPORT_DIR, exist_ok=True)
+MODEL_VERSION = "v14"
 
 # ================= PARAMETERS (SNAP-FIT MEMBRANE V10) =================
 BATTERY_DIAM        = 20.0   
@@ -27,8 +30,8 @@ MEMBRANE_THICKNESS  = 0.2    # Leaves a 0.2mm solid skin over the hole for perfe
 TOWER_WALL          = 1.6    
 TOWER_OUTER_R       = BATTERY_R + TOWER_WALL                      # 12.35 mm
 TOWER_HEIGHT        = BATTERY_D + 0.4                             # 3.60 mm
-LIP_RADIUS          = TOWER_OUTER_R + 0.25                        # 12.60 mm
-CAP_CLEARANCE       = 0.30   
+LIP_RADIUS          = TOWER_OUTER_R + 0.35                        # Slightly stronger snap retaining lip
+CAP_CLEARANCE       = 0.2   
 CAP_WALL            = 1.4    
 CAP_ROOF_THICK      = 1.2
 CONTACT_BOSS_H      = 0.35   
@@ -37,7 +40,11 @@ CONTACT_BOSS_R      = 3.2
 # --- Chassis & Tripod Legs ---
 CORE_RADIUS         = 15.0   
 CORE_HEIGHT         = 4.5    
-LEG_RADIUS          = 0.75   
+LEG_RADIUS          = 0.85    
+LEG_ROOT_RADIUS     = 1.0
+LEG_TIP_RADIUS      = 0.5
+LEG_CURVE           = 2.5
+LEG_PROFILE_STEPS   = 12
 LEG_LENGTH          = 9.0    
 LEG_ANGLE           = 15.0   
 LEG_PITCH_R         = 13.5   
@@ -67,8 +74,23 @@ with BuildPart() as core:
         rad = math.radians(angle)
         x = LEG_PITCH_R * math.cos(rad)
         y = LEG_PITCH_R * math.sin(rad)
-        with Locations(Location((x, y, -CORE_HEIGHT / 2 + LEG_EMBED), (0, LEG_ANGLE, angle))):
-            Cylinder(radius=LEG_RADIUS, height=LEG_LENGTH + LEG_EMBED, align=(Align.CENTER, Align.CENTER, Align.MAX))
+        with Locations(Location((x, y, -CORE_HEIGHT / 2 + LEG_EMBED), (0, LEG_ANGLE, 0))):
+            total_height = LEG_LENGTH + LEG_EMBED
+            step_height = total_height / LEG_PROFILE_STEPS
+            for step in range(LEG_PROFILE_STEPS):
+                lower_fraction = step / LEG_PROFILE_STEPS
+                upper_fraction = (step + 1) / LEG_PROFILE_STEPS
+                lower_radius = LEG_TIP_RADIUS + (LEG_ROOT_RADIUS - LEG_TIP_RADIUS) * ((1.0 - lower_fraction) ** LEG_CURVE)
+                upper_radius = LEG_TIP_RADIUS + (LEG_ROOT_RADIUS - LEG_TIP_RADIUS) * ((1.0 - upper_fraction) ** LEG_CURVE)
+
+                segment_center_z = -((lower_fraction + upper_fraction) / 2.0) * total_height
+                with Locations((0, 0, segment_center_z)):
+                    Cone(
+                        bottom_radius=upper_radius,
+                        top_radius=lower_radius,
+                        height=step_height,
+                        align=(Align.CENTER, Align.CENTER, Align.CENTER)
+                    )
 
     # Snap-lock battery tower on top deck
     with Locations((0, 0, CORE_HEIGHT / 2)):
@@ -95,6 +117,6 @@ with BuildPart() as battery_cap:
     with Locations((0, 0, TOWER_HEIGHT)):
         Cylinder(radius=CONTACT_BOSS_R, height=CONTACT_BOSS_H, align=(Align.CENTER, Align.CENTER, Align.MAX))
 
-export_stl(core.part, "exports/core_tripod_snap.stl")
-export_stl(battery_cap.part, "exports/battery_cap_snap.stl")
-print("Success! Snap-Fit Core with Membrane V10 saved.")
+export_stl(core.part, os.path.join(EXPORT_DIR, f"core_tripod_snap_{MODEL_VERSION}.stl"))
+export_stl(battery_cap.part, os.path.join(EXPORT_DIR, f"battery_cap_snap_{MODEL_VERSION}.stl"))
+print(f"Success! Snap-Fit Core with Membrane {MODEL_VERSION} saved.")
