@@ -5,7 +5,7 @@ from build123d import *
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 EXPORT_DIR = os.path.join(SCRIPT_DIR, "exports")
 os.makedirs(EXPORT_DIR, exist_ok=True)
-MODEL_VERSION = "v14"
+MODEL_VERSION = "v15"
 
 # ================= PARAMETERS (SNAP-FIT MEMBRANE V10) =================
 BATTERY_DIAM        = 20.0   
@@ -30,8 +30,8 @@ MEMBRANE_THICKNESS  = 0.2    # Leaves a 0.2mm solid skin over the hole for perfe
 TOWER_WALL          = 1.6    
 TOWER_OUTER_R       = BATTERY_R + TOWER_WALL                      # 12.35 mm
 TOWER_HEIGHT        = BATTERY_D + 0.4                             # 3.60 mm
-LIP_RADIUS          = TOWER_OUTER_R + 0.35                        # Slightly stronger snap retaining lip
-CAP_CLEARANCE       = 0.2   
+LIP_RADIUS          = TOWER_OUTER_R + 0.20                        # Gentler snap lip so it won't break the bot
+CAP_CLEARANCE       = 0.45                                        # Looser FDM clearance (was 0.2 mm)
 CAP_WALL            = 1.4    
 CAP_ROOF_THICK      = 1.2
 CONTACT_BOSS_H      = 0.35   
@@ -117,6 +117,21 @@ with BuildPart() as battery_cap:
     with Locations((0, 0, TOWER_HEIGHT)):
         Cylinder(radius=CONTACT_BOSS_R, height=CONTACT_BOSS_H, align=(Align.CENTER, Align.CENTER, Align.MAX))
 
-export_stl(core.part, os.path.join(EXPORT_DIR, f"core_tripod_snap_{MODEL_VERSION}.stl"))
-export_stl(battery_cap.part, os.path.join(EXPORT_DIR, f"battery_cap_snap_{MODEL_VERSION}.stl"))
-print(f"Success! Snap-Fit Core with Membrane {MODEL_VERSION} saved.")
+# Align both parts flat on Z = 0 and export individual files
+core_flat = core.part.moved(Location((0, 0, -core.part.bounding_box().min.Z)))
+cap_flat = battery_cap.part.moved(Location((0, 0, -battery_cap.part.bounding_box().min.Z)))
+
+export_stl(core_flat, os.path.join(EXPORT_DIR, f"core_tripod_snap_{MODEL_VERSION}.stl"))
+export_stl(cap_flat, os.path.join(EXPORT_DIR, f"battery_cap_snap_{MODEL_VERSION}.stl"))
+
+# Export combined side-by-side STL (easy to clone as a pair in the slicer)
+PAIR_GAP = 6.0  # mm spacing between bot core and cap
+offset_x = CORE_RADIUS * 2.0 + PAIR_GAP
+combined = Compound(children=[
+    core_flat.moved(Location((-offset_x / 2.0, 0, 0))),
+    cap_flat.moved(Location((offset_x / 2.0, 0, 0))),
+])
+export_stl(combined, os.path.join(EXPORT_DIR, f"bot_and_cap_{MODEL_VERSION}.stl"))
+
+print(f"Success! Snap-Fit Core + Cap {MODEL_VERSION} saved (clearance={CAP_CLEARANCE} mm).")
+print(f"  Combined pair: exports/bot_and_cap_{MODEL_VERSION}.stl")

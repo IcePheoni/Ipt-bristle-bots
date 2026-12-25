@@ -4,3 +4,5 @@ __pycache__/
 *.mp4
 *.avi
 *.gcode
+video tracking/videos/
+video tracking/annotated/
